@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Physics-Informed Neural Networks | PINN 科幻单页</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Physics-Informed Neural Networks (PINN) 物理信息神经网络 —— 当物理定律遇见深度学习的下一代科学模拟器。">
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet">
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-MVkXo1b1mS5V7I9+Vw4m6l7Gm11WhOjR9V7fAQb2A7+u6U7fGz8g8mE3bRj0zKMgYtq1K5z7HMyvYtWv3FZ3eg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <style>
+    :root {
+      --bg-main: #050814;
+      --bg-section: #050c1d;
+      --accent: #00e4ff;
+      --accent-soft: rgba(0, 228, 255, 0.25);
+      --accent-2: #ff5af1;
+      --text-main: #e5f4ff;
+      --text-muted: #9bb0d5;
+      --card-bg: rgba(7, 19, 45, 0.92);
+      --border-glow: rgba(0, 228, 255, 0.5);
+      --transition-fast: 0.25s ease-out;
+      --transition-medium: 0.4s ease-out;
+      --nav-height: 72px;
+      --max-width: 1180px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: "Rajdhani", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top left, #172c5c 0, #050814 45%, #02030a 100%);
+      color: var(--text-main);
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    body::before {
+      /* 缓慢流动的粒子/光线背景 */
+      content: "";
+      position: fixed;
+      inset: -40%;
+      background:
+        radial-gradient(circle at 10% 20%, rgba(0, 255, 255, 0.14) 0, transparent 45%),
+        radial-gradient(circle at 80% 10%, rgba(255, 90, 241, 0.12) 0, transparent 50%),
+        radial-gradient(circle at 90% 80%, rgba(0, 215, 255, 0.18) 0, transparent 45%);
+      opacity: 0.6;
+      filter: blur(16px);
+      mix-blend-mode: screen;
+      pointer-events: none;
+      z-index: -2;
+      animation: drift 40s linear infinite alternate;
+    }
+
+    @keyframes drift {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(-4%, 2%, 0) scale(1.1); }
+      100% { transform: translate3d(4%, -4%, 0) scale(1.05); }
+    }
+
+    .overlay-gradient {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% -20%, rgba(0, 0, 0, 0.75) 0, transparent 55%),
+                  linear-gradient(to bottom, rgba(0,0,0,0.9), transparent 35%);
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    a {
+      text-decoration: none;
+      color: inherit;
+    }
+
+    /* 顶部导航，参考腾讯官网布局 */
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--nav-height);
+      z-index: 50;
+      backdrop-filter: blur(16px);
+      background: linear-gradient(to bottom, rgba(3, 10, 25, 0.9), rgba(3, 10, 25, 0.7), transparent);
+      border-bottom: 1px solid rgba(0, 228, 255, 0.08);
+    }
+
+    .nav-inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      font-family: "Orbitron", system-ui, sans-serif;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      font-size: 0.98rem;
+    }
+
+    .logo span:first-child {
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .logo span:last-child {
+      font-weight: 500;
+      color: #fff;
+      opacity: 0.85;
+    }
+
+    nav ul {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+      list-style: none;
+      font-size: 0.95rem;
+      color: var(--text-muted);
+    }
+
+    nav li a {
+      position: relative;
+      padding-bottom: 4px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      font-size: 0.78rem;
+      transition: color var(--transition-fast);
+    }
+
+    nav li a::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width var(--transition-fast);
+    }
+
+    nav li a:hover {
+      color: #fff;
+    }
+
+    nav li a:hover::after {
+      width: 100%;
+    }
+
+    .nav-lang {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .nav-lang span.active {
+      color: var(--accent);
+    }
+
+    .burger {
+      display: none;
+      width: 28px;
+      height: 18px;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .burger span {
+      display: block;
+      height: 2px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.85);
+      transition: transform 0.25s ease, opacity 0.2s ease;
+    }
+
+    /* 主容器 */
+    main {
+      margin-top: var(--nav-height);
+    }
+
+    section {
+      position: relative;
+      padding: 96px 20px;
+    }
+
+    .section-inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+    }
+
+    .section-title {
+      font-family: "Orbitron", system-ui, sans-serif;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      font-size: 0.96rem;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .section-heading {
+      font-size: 1.9rem;
+      margin-bottom: 14px;
+      letter-spacing: 0.02em;
+    }
+
+    .section-sub {
+      color: var(--text-muted);
+      max-width: 640px;
+      line-height: 1.7;
+    }
+
+    /* Hero */
+    .hero {
+      min-height: calc(100vh - var(--nav-height));
+      display: flex;
+      align-items: center;
+      padding-top: 120px;
+      padding-bottom: 96px;
+    }
+
+    .hero-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 48px;
+      align-items: center;
+    }
+
+    .hero-title {
+      font-family: "Orbitron", system-ui, sans-serif;
+      font-size: clamp(2.4rem, 4vw, 3.2rem);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+
+    .hero-subtitle {
+      font-size: 1.12rem;
+      letter-spacing: 0.04em;
+      margin-bottom: 10px;
+      color: var(--accent);
+    }
+
+    .hero-tagline {
+      font-size: 1.05rem;
+      color: var(--text-muted);
+      max-width: 520px;
+      line-height: 1.7;
+      margin-bottom: 28px;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-bottom: 34px;
+      font-size: 0.86rem;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--text-muted);
+    }
+
+    .hero-meta span {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(151, 194, 255, 0.5);
+      background: radial-gradient(circle at top left, rgba(0, 228, 255, 0.18), rgba(7, 18, 38, 0.8));
+      box-shadow: 0 0 16px rgba(0, 228, 255, 0.3);
+    }
+
+    .btn-primary {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 28px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: radial-gradient(circle at top left, #11f0ff, #0061ff);
+      color: #02040b;
+      font-family: "Orbitron", system-ui, sans-serif;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      font-size: 0.78rem;
+      cursor: pointer;
+      overflow: hidden;
+      box-shadow:
+        0 0 24px rgba(17, 240, 255, 0.7),
+        0 0 80px rgba(84, 155, 255, 0.6);
+      transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .btn-primary::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, rgba(255,255,255,0.45), transparent 40%, transparent 60%, rgba(255,255,255,0.4));
+      mix-blend-mode: screen;
+      transform: translateX(-120%);
+      transition: transform 0.65s ease-out;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px) scale(1.02);
+      box-shadow:
+        0 0 40px rgba(17, 240, 255, 0.95),
+        0 0 120px rgba(84, 155, 255, 0.9);
+    }
+
+    .btn-primary:hover::after {
+      transform: translateX(120%);
+    }
+
+    .btn-primary i {
+      font-size: 0.95rem;
+    }
+
+    .hero-secondary-hint {
+      margin-top: 18px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hero-secondary-hint i {
+      color: var(--accent-2);
+    }
+
+    /* Hero 右侧模拟面板容器（纯 CSS 动画） */
+    .hero-visual {
+      position: relative;
+      min-height: 320px;
+      border-radius: 24px;
+      overflow: hidden;
+      background: radial-gradient(circle at top, #143066, #040813);
+      box-shadow:
+        0 0 0 1px rgba(0, 228, 255, 0.24),
+        0 34px 90px rgba(0, 0, 0, 0.86),
+        0 0 60px rgba(0, 228, 255, 0.45);
+    }
+
+    .hero-visual-header {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 18px 10px;
+      font-size: 0.78rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(221, 236, 255, 0.85);
+    }
+
+    .hero-visual-label-pill {
+      backdrop-filter: blur(14px);
+      background: linear-gradient(120deg, rgba(4, 15, 42, 0.9), rgba(35, 96, 171, 0.8));
+      border-radius: 999px;
+      padding: 4px 12px;
+      border: 1px solid rgba(111, 193, 255, 0.75);
+      box-shadow: 0 0 18px rgba(0, 228, 255, 0.45);
+      white-space: nowrap;
+    }
+
+    .hero-visual-label-pill.secondary {
+      border-color: rgba(255, 90, 241, 0.8);
+      box-shadow: 0 0 18px rgba(255, 90, 241, 0.7);
+    }
+
+    .hero-sim-panel {
+      position: relative;
+      margin: 0 18px 18px;
+      border-radius: 18px;
+      padding: 14px 14px 16px;
+      background: radial-gradient(circle at top left, rgba(18, 65, 160, 0.9), rgba(3, 9, 28, 0.98));
+      border: 1px solid rgba(0, 228, 255, 0.65);
+      box-shadow:
+        0 0 26px rgba(0, 228, 255, 0.65),
+        0 28px 70px rgba(0, 0, 0, 0.95);
+      overflow: hidden;
+    }
+
+    .hero-sim-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(202, 219, 255, 0.95);
+      margin-bottom: 8px;
+    }
+
+    .hero-sim-body {
+      position: relative;
+      border-radius: 14px;
+      border: 1px solid rgba(132, 192, 255, 0.9);
+      background: radial-gradient(circle at 50% 0, rgba(40, 155, 255, 0.25), rgba(3, 9, 28, 0.98));
+      overflow: hidden;
+      height: 170px;
+    }
+
+    .hero-sim-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.28) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.28) 1px, transparent 1px);
+      background-size: 18px 18px;
+      opacity: 0.8;
+      mix-blend-mode: soft-light;
+      animation: hero-grid-move 18s linear infinite;
+    }
+
+    @keyframes hero-grid-move {
+      0% { transform: translate3d(0, 0, 0); }
+      50% { transform: translate3d(12px, -18px, 0); }
+      100% { transform: translate3d(0, 0, 0); }
+    }
+
+    .hero-sim-divider {
+      position: absolute;
+      top: 8px;
+      bottom: 8px;
+      left: 50%;
+      width: 1px;
+      background: linear-gradient(to bottom, transparent, rgba(191, 219, 254, 0.95), transparent);
+      opacity: 0.9;
+    }
+
+    .hero-sim-label {
+      position: absolute;
+      top: 10px;
+      font-size: 0.68rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(199, 210, 254, 0.9);
+    }
+
+    .hero-sim-label.left {
+      left: 14px;
+    }
+
+    .hero-sim-label.right {
+      right: 12px;
+    }
+
+    .hero-sim-dot {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      transform: translate(-50%, -50%);
+    }
+
+    .hero-sim-dot.data {
+      background: radial-gradient(circle at 25% 20%, #fff7f7, #ff5a8b);
+      box-shadow:
+        0 0 18px rgba(248, 113, 113, 0.9),
+        0 0 34px rgba(248, 113, 113, 0.9);
+      animation: hero-dot-data 6s ease-in-out infinite;
+    }
+
+    .hero-sim-dot.pinn {
+      background: radial-gradient(circle at 25% 20%, #e0f2fe, #22c55e 55%, #0f172a 90%);
+      box-shadow:
+        0 0 18px rgba(45, 212, 191, 0.95),
+        0 0 34px rgba(59, 130, 246, 0.95);
+      animation: hero-dot-pinn 6s ease-in-out infinite;
+    }
+
+    @keyframes hero-dot-data {
+      0%   { left: 22%; top: 68%; }
+      25%  { left: 16%; top: 34%; }
+      50%  { left: 30%; top: 52%; }
+      75%  { left: 12%; top: 78%; }
+      100% { left: 22%; top: 68%; }
+    }
+
+    @keyframes hero-dot-pinn {
+      0%   { left: 78%; top: 58%; }
+      25%  { left: 82%; top: 46%; }
+      50%  { left: 76%; top: 40%; }
+      75%  { left: 80%; top: 52%; }
+      100% { left: 78%; top: 58%; }
+    }
+
+    .hero-sim-footer {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .hero-sim-foot-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hero-sim-foot-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fb7185, #f97316);
+      box-shadow: 0 0 10px rgba(248, 113, 113, 0.9);
+    }
+
+    .hero-sim-foot-swatch.pinn {
+      background: linear-gradient(135deg, #22c55e, #38bdf8);
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.9);
+    }
+
+    /* What is PINN */
+    .concept-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      gap: 44px;
+      margin-top: 40px;
+      align-items: center;
+    }
+
+    .concept-text p {
+      margin-bottom: 14px;
+      line-height: 1.8;
+      color: var(--text-muted);
+    }
+
+    .concept-quote {
+      position: relative;
+      margin-top: 18px;
+      padding: 16px 18px 16px 46px;
+      border-radius: 16px;
+      background: radial-gradient(circle at top left, rgba(0, 228, 255, 0.16), rgba(5, 18, 46, 0.95));
+      border: 1px solid rgba(0, 228, 255, 0.35);
+      box-shadow: 0 0 24px rgba(0, 228, 255, 0.3);
+      font-style: italic;
+      color: #e7f6ff;
+    }
+
+    .concept-quote::before {
+      content: "“";
+      position: absolute;
+      left: 16px;
+      top: 6px;
+      font-size: 2.2rem;
+      color: var(--accent-2);
+      font-family: "Georgia", serif;
+    }
+
+    .concept-quote cite {
+      display: block;
+      margin-top: 6px;
+      font-style: normal;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    /* 数据驱动 vs 物理驱动 示意图 */
+    .concept-visual {
+      position: relative;
+      border-radius: 22px;
+      background: radial-gradient(circle at top, #112c5c, #050a18);
+      padding: 24px 20px 20px;
+      overflow: hidden;
+      box-shadow:
+        0 0 0 1px rgba(0, 228, 255, 0.35),
+        0 34px 70px rgba(0, 0, 0, 0.9);
+    }
+
+    .concept-visual-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.86rem;
+      color: #b4c9ff;
+      margin-bottom: 18px;
+    }
+
+    .chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(4, 15, 42, 0.85);
+      border: 1px solid rgba(138, 191, 255, 0.7);
+      font-size: 0.76rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .axis {
+      position: absolute;
+      inset: 52px 20px 26px 20px;
+      border-radius: 18px;
+      border: 1px dashed rgba(107, 149, 214, 0.65);
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .axis-line {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: linear-gradient(to bottom, transparent, rgba(0,228,255,0.9), transparent);
+      opacity: 0.9;
+    }
+
+    .axis-label {
+      position: absolute;
+      top: 8px;
+      left: 16px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      color: rgba(178, 202, 255, 0.9);
+    }
+
+    .blob {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 30% 20%, #ffffff, #00e4ff);
+      box-shadow:
+        0 0 20px rgba(0, 228, 255, 0.8),
+        0 0 40px rgba(0, 228, 255, 0.8);
+      mix-blend-mode: screen;
+      opacity: 0.9;
+    }
+
+    .blob.data {
+      left: 16%;
+      top: 54%;
+      background: radial-gradient(circle at 20% 10%, #ffffff, #ff5af1);
+      box-shadow:
+        0 0 18px rgba(255, 90, 241, 0.9),
+        0 0 40px rgba(255, 90, 241, 0.9);
+      animation-duration: 8s;
+    }
+
+    .blob.physics {
+      right: 16%;
+      top: 42%;
+      animation-delay: -2s;
+    }
+
+    @keyframes blob-pulse {
+      0%, 100% { transform: scale(0.9); opacity: 0.85; }
+      50% { transform: scale(1.1); opacity: 1; }
+    }
+
+    .concept-legend {
+      position: relative;
+      margin-top: 190px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--accent-2);
+      box-shadow: 0 0 8px rgba(255, 90, 241, 0.8);
+    }
+
+    .legend-dot.physics {
+      background: var(--accent);
+      box-shadow: 0 0 8px rgba(0, 228, 255, 0.8);
+    }
+
+    /* 应用前景 */
+    .applications {
+      background: radial-gradient(circle at top, #021437, #02060e 55%, #02030a 100%);
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+      margin-top: 40px;
+    }
+
+    .app-card {
+      position: relative;
+      background: linear-gradient(145deg, rgba(2, 18, 49, 0.98), rgba(3, 30, 73, 0.98));
+      border-radius: 20px;
+      padding: 22px 18px 18px;
+      border: 1px solid rgba(0, 228, 255, 0.36);
+      box-shadow:
+        0 0 20px rgba(0, 228, 255, 0.3),
+        0 26px 60px rgba(0, 0, 0, 0.9);
+      overflow: hidden;
+      transform: translateY(0);
+      transition:
+        transform var(--transition-medium),
+        box-shadow var(--transition-medium),
+        border-color var(--transition-medium),
+        background var(--transition-medium);
+      cursor: default;
+    }
+
+    .app-card::before {
+      content: "";
+      position: absolute;
+      inset: -40%;
+      background:
+        radial-gradient(circle at top left, rgba(0, 228, 255, 0.28), transparent 55%),
+        radial-gradient(circle at bottom right, rgba(255, 90, 241, 0.3), transparent 50%);
+      opacity: 0;
+      mix-blend-mode: screen;
+      transition: opacity var(--transition-medium);
+      pointer-events: none;
+    }
+
+    .app-card:hover {
+      transform: translateY(-10px);
+      border-color: rgba(255, 255, 255, 0.75);
+      box-shadow:
+        0 0 32px rgba(0, 228, 255, 0.9),
+        0 50px 110px rgba(0, 0, 0, 1);
+      background: linear-gradient(145deg, rgba(5, 32, 87, 1), rgba(5, 63, 141, 1));
+    }
+
+    .app-card:hover::before {
+      opacity: 1;
+    }
+
+    .app-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top left, #11f0ff, #0061ff);
+      box-shadow: 0 0 26px rgba(0, 228, 255, 0.9);
+      margin-bottom: 14px;
+      color: #02040b;
+      font-size: 1.3rem;
+    }
+
+    .app-title {
+      font-size: 1.1rem;
+      margin-bottom: 8px;
+    }
+
+    .app-desc {
+      font-size: 0.94rem;
+      color: var(--text-muted);
+      line-height: 1.7;
+      margin-bottom: 10px;
+    }
+
+    .app-more {
+      font-size: 0.88rem;
+      line-height: 1.6;
+      color: #cfe4ff;
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      transition: max-height var(--transition-medium), opacity var(--transition-medium);
+    }
+
+    .app-more.open {
+      max-height: 200px;
+      opacity: 1;
+    }
+
+    .btn-ghost {
+      margin-top: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(190, 216, 255, 0.7);
+      font-size: 0.82rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #e3f1ff;
+      background: rgba(0, 10, 43, 0.85);
+      cursor: pointer;
+      transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .btn-ghost:hover {
+      background: rgba(17, 240, 255, 0.12);
+      border-color: #fff;
+      transform: translateY(-1px);
+    }
+
+    /* 技术优势 - 圆环进度条，类似第二张图 */
+    .advantages {
+      background: linear-gradient(180deg, #02050f, #020810 40%, #010613 100%);
+    }
+
+    .adv-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+      margin-top: 42px;
+    }
+
+    .adv-card {
+      background: var(--card-bg);
+      border-radius: 20px;
+      padding: 20px 18px 18px;
+      border: 1px solid rgba(52, 133, 218, 0.8);
+      box-shadow:
+        0 0 18px rgba(0, 228, 255, 0.35),
+        0 30px 60px rgba(0, 0, 0, 0.9);
+      text-align: center;
+    }
+
+    .adv-ring {
+      position: relative;
+      width: 120px;
+      height: 120px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at center, #020814 0, #020814 58%, transparent 59%),
+        conic-gradient(from -90deg,
+          var(--accent) 0deg var(--value),
+          rgba(31, 60, 102, 0.9) var(--value) 360deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 28px rgba(0, 228, 255, 0.6);
+    }
+
+    .adv-ring-inner {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: radial-gradient(circle at top, #041438, #020814);
+      border: 1px solid rgba(100, 180, 255, 0.7);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: "Orbitron", system-ui, sans-serif;
+      font-size: 1.1rem;
+    }
+
+    .adv-ring-label {
+      font-size: 0.76rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #a8c7ff;
+      margin-top: 2px;
+    }
+
+    .adv-title {
+      font-size: 1.02rem;
+      margin-bottom: 6px;
+    }
+
+    .adv-desc {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      line-height: 1.7;
+    }
+
+    /* Footer */
+    footer {
+      padding: 26px 20px 40px;
+      background: #02040b;
+      border-top: 1px solid rgba(12, 68, 120, 0.8);
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    .footer-inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .footer-inner span {
+      opacity: 0.8;
+    }
+
+    .footer-right {
+      display: flex;
+      gap: 16px;
+      font-size: 0.8rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    /* 滚动浮现动画 */
+    .reveal {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.7s ease-out, transform 0.7s ease-out;
+    }
+
+    .reveal.active {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* 响应式 */
+    @media (max-width: 960px) {
+      .hero-layout,
+      .concept-grid,
+      .cards-grid,
+      .adv-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .hero {
+        padding-top: 120px;
+      }
+
+      .hero-visual {
+        order: -1;
+        min-height: 280px;
+      }
+      .hero-sim-footer {
+        padding-right: 0;
+      }
+      .hero-sim-panel .hero-visual-metric {
+        position: static;
+        margin-top: 8px;
+        align-self: flex-end;
+      }
+
+      nav ul {
+        position: fixed;
+        top: var(--nav-height);
+        right: 0;
+        left: 0;
+        flex-direction: column;
+        padding: 16px 20px 18px;
+        background: radial-gradient(circle at top, rgba(4, 11, 30, 0.98), rgba(1, 3, 8, 0.98));
+        border-bottom: 1px solid rgba(0, 228, 255, 0.3);
+        transform: translateY(-100%);
+        transition: transform 0.28s ease-out;
+      }
+
+      nav ul.open {
+        transform: translateY(0);
+      }
+
+      .burger {
+        display: flex;
+      }
+
+      .cards-grid {
+        gap: 20px;
+      }
+
+      .adv-grid {
+        gap: 20px;
+      }
+
+      section {
+        padding: 80px 18px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .hero-title {
+        letter-spacing: 0.12em;
+      }
+
+      .section-heading {
+        font-size: 1.6rem;
+      }
+
+      .hero-meta span {
+        font-size: 0.74rem;
+      }
+
+      .concept-legend {
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .hero-visual-labels {
+        inset: 16px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="overlay-gradient"></div>
+
+  <!-- 顶部导航 -->
+  <header>
+    <div class="nav-inner">
+      <a href="#top" class="logo">
+        <span>PINN</span><span>LAB</span>
+      </a>
+      <nav>
+        <ul id="nav-menu">
+          <li><a href="#concept">概念</a></li>
+          <li><a href="#applications">应用前景</a></li>
+          <li><a href="#advantages">技术优势</a></li>
+        </ul>
+      </nav>
+      <div style="display:flex;align-items:center;gap:18px;">
+        <div class="nav-lang">
+          <span class="active">简</span> / <span>EN</span>
+        </div>
+        <button class="burger" aria-label="打开导航菜单">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="section-inner hero-layout reveal">
+        <div>
+          <div class="section-title">Physics-Informed Neural Networks</div>
+          <h1 class="hero-title">Physics‑Informed<br>Neural Networks</h1>
+          <div class="hero-subtitle">当物理定律遇见深度学习 —— 下一代科学模拟器</div>
+          <p class="hero-tagline">
+            将偏微分方程、边界条件直接嵌入损失函数，让神经网络从“纯数据拟合”跃迁为“守恒量与对称性驱动”的科研模型。
+          </p>
+          <div class="hero-meta">
+            <span>约束：PDE / ODE / 边界条件</span>
+            <span>场景：科学计算 · 工程设计 · 逆问题</span>
+          </div>
+          <button class="btn-primary" id="explore-btn">
+            <span>探索前沿</span>
+            <i class="fa-solid fa-arrow-down-long"></i>
+          </button>
+          <div class="hero-secondary-hint">
+            <i class="fa-solid fa-wave-square"></i>
+            <span>拖动、滑动页面，解锁更多 PINN 科幻场景。</span>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <div class="hero-visual-header">
+            <div class="hero-visual-label-pill">物理信息场 · PINN Latent Space</div>
+            <div class="hero-visual-label-pill secondary">DATA + PHYSICS</div>
+          </div>
+          <div class="hero-sim-panel" aria-hidden="true">
+            <div class="hero-sim-header">
+              <span>示意 · Data vs Physics</span>
+              <span>Sim Speed / FEM · ×100</span>
+            </div>
+            <div class="hero-sim-body">
+              <div class="hero-sim-grid"></div>
+              <div class="hero-sim-divider"></div>
+              <span class="hero-sim-label left">Solution Space</span>
+              <span class="hero-sim-label right">Physics Loss</span>
+              <div class="hero-sim-dot data"></div>
+              <div class="hero-sim-dot pinn"></div>
+            </div>
+            <div class="hero-sim-footer">
+              <div class="hero-sim-foot-item">
+                <span class="hero-sim-foot-swatch"></span>
+                <span>仅数据驱动：对观测点拟合好，外推不稳定</span>
+              </div>
+              <div class="hero-sim-foot-item">
+                <span class="hero-sim-foot-swatch pinn"></span>
+                <span>PINN：全域满足 PDE，误差整体受控</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 核心概念 -->
+    <section id="concept" class="reveal">
+      <div class="section-inner">
+        <div class="section-title">What is PINN?</div>
+        <h2 class="section-heading">核心概念：把方程写进神经网络</h2>
+        <p class="section-sub">
+          传统神经网络仰赖海量数据，容易“记住”噪声却忘记本质规律。<br>
+          PINN（Physics-Informed Neural Networks）通过在损失函数中显式编码物理方程（如热传导方程、Navier–Stokes 方程），
+          让网络输出自动满足守恒定律与边界条件，在“小数据”“极端工况”下依然可靠。
+        </p>
+
+        <div class="concept-grid">
+          <div class="concept-text">
+            <p>
+              在 PINN 中，我们用自动微分代替有限元网格。网络输出被代入 PDE/ODE，在空间与时间上随机采样“虚拟观测点”，
+              强迫网络同时拟合真实观测与物理残差，从而实现：
+            </p>
+            <p>
+              <strong>· 数据驱动</strong>：利用稀疏实验数据校准模型；<br>
+              <strong>· 物理驱动</strong>：利用方程、边界条件与先验约束解空间；<br>
+              <strong>· 逆问题</strong>：在参数未知的情况下，从观测反推材料、几何或源项。
+            </p>
+            <div class="concept-quote">
+              “真正的创造源于拒绝被系统驯化的野性。”
+              <cite>—— 亚历山大·格罗腾迪克</cite>
+            </div>
+          </div>
+          <div class="concept-visual" aria-hidden="true">
+            <div class="concept-visual-header">
+              <span>示意 · Data vs Physics</span>
+              <span class="chip">Loss Landscape Monitor</span>
+            </div>
+            <div class="axis">
+              <div class="axis-line"></div>
+              <span class="axis-label">Solution Space</span>
+              <div class="blob data"></div>
+              <div class="blob physics"></div>
+            </div>
+            <div class="concept-legend">
+              <div class="legend-item">
+                <span class="legend-dot"></span>
+                <span>仅数据驱动：可能拟合噪声，偏离真实物理轨道</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-dot physics"></span>
+                <span>PINN：被 PDE 与边界条件牵引，收敛到物理解空间</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 应用前景 -->
+    <section id="applications" class="applications reveal">
+      <div class="section-inner">
+        <div class="section-title">Applications</div>
+        <h2 class="section-heading">应用前景：从芯片到宇宙的多尺度模拟</h2>
+        <p class="section-sub">
+          把 GPU 的算力直接对接物理方程，用 PINN 构建新一代“软体风洞”“数字材料实验室”和“电磁隐身工作台”。
+        </p>
+
+        <div class="cards-grid">
+          <!-- 卡片1：芯片散热 -->
+          <article class="app-card">
+            <div class="app-icon">
+              <i class="fa-solid fa-microchip"></i>
+            </div>
+            <h3 class="app-title">芯片散热模拟</h3>
+            <p class="app-desc">
+              在 3D 封装与超高功率密度的时代，传统 CFD + FEM 难以快速扫描设计空间。PINN 通过直接求解稳态/瞬态热传导方程，
+              快速预测芯片内部热点分布。
+            </p>
+            <p class="app-more" id="more-chip">
+              结合封装结构与材料参量的物理约束，PINN 可以：<br>
+              · 在毫秒级评估不同散热片/热界面材料布置；<br>
+              · 对极端工况（如瞬态功率冲击）进行快速“假设检验”；<br>
+              · 从有限测温点反演完整温度场，为闭环温控提供高分辨率反馈。
+            </p>
+            <button class="btn-ghost" data-toggle="more-chip">
+              <span>了解更多</span>
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+          </article>
+
+          <!-- 卡片2：流体力学 -->
+          <article class="app-card">
+            <div class="app-icon">
+              <i class="fa-solid fa-wind"></i>
+            </div>
+            <h3 class="app-title">流体力学 · 航空与医疗</h3>
+            <p class="app-desc">
+              通过对 Navier–Stokes 方程进行物理约束，PINN 能在不依赖致密网格的前提下，
+              捕捉机翼附近的涡结构以及心血管内的复杂血流模式。
+            </p>
+            <p class="app-more" id="more-fluid">
+              · 为机翼/风机叶片迭代提供超快速升阻评估；<br>
+              · 在个体化 CT/血管成像基础上构建“一人一模型”的血流数字体；<br>
+              · 用于辅助瓣膜病、动脉瘤干预方案的风险评估与参数优化。
+            </p>
+            <button class="btn-ghost" data-toggle="more-fluid">
+              <span>了解更多</span>
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+          </article>
+
+          <!-- 卡片3：电磁场设计 -->
+          <article class="app-card">
+            <div class="app-icon">
+              <i class="fa-solid fa-broadcast-tower"></i>
+            </div>
+            <h3 class="app-title">电磁场设计 · 天线与隐身</h3>
+            <p class="app-desc">
+              在 Maxwell 方程约束下，PINN 可以在宽频段内重建电磁场分布，
+              为天线布局、超材料与“隐身衣”结构提供快速设计反馈。
+            </p>
+            <p class="app-more" id="more-em">
+              · 通过逆问题，从目标散射截面反推材料参数与结构排布；<br>
+              · 与拓扑优化结合，自动生成轻量化、高增益天线形态；<br>
+              · 在复杂环境下实现“边学边算”的在线电磁仿真。
+            </p>
+            <button class="btn-ghost" data-toggle="more-em">
+              <span>了解更多</span>
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 技术优势 -->
+    <section id="advantages" class="advantages reveal">
+      <div class="section-inner">
+        <div class="section-title">Why PINN?</div>
+        <h2 class="section-heading">技术优势：速度、精度与灵活性的三重增强</h2>
+        <p class="section-sub">
+          通过将计算从“网格 + 迭代求解器”转移到“网络 + 自动微分”，PINN 将科学计算与深度学习基础设施统一，
+          为 HPC 和 AI for Science 打开新的尺度。
+        </p>
+
+        <div class="adv-grid">
+          <!-- 速度 -->
+          <article class="adv-card">
+            <div class="adv-ring" style="--value: 320deg;">
+              <div class="adv-ring-inner">
+                <span>100x</span>
+                <span class="adv-ring-label">Speed</span>
+              </div>
+            </div>
+            <h3 class="adv-title">速度：比传统有限元快 100 倍</h3>
+            <p class="adv-desc">
+              训练好的 PINN 可视作“可微分的物理解算器”，支持批量推理与 GPU 并行，
+              在参数扫描、实时控制和交互式设计中显著超越传统 FEM/FDM。
+            </p>
+          </article>
+
+          <!-- 精度 -->
+          <article class="adv-card">
+            <div class="adv-ring" style="--value: 356deg;">
+              <div class="adv-ring-inner">
+                <span>99%</span>
+                <span class="adv-ring-label">Accuracy</span>
+              </div>
+            </div>
+            <h3 class="adv-title">精度：直接利用物理定律，无网格误差</h3>
+            <p class="adv-desc">
+              物理方程、守恒关系与对称性直接写入损失函数，减少数值耗散与离散化误差，
+              即使在稀疏观测与极端边界条件下，也能保持物理解读性。
+            </p>
+          </article>
+
+          <!-- 灵活性 -->
+          <article class="adv-card">
+            <div class="adv-ring" style="--value: 300deg;">
+              <div class="adv-ring-inner">
+                <span>∞</span>
+                <span class="adv-ring-label">Flexibility</span>
+              </div>
+            </div>
+            <h3 class="adv-title">灵活性：逆问题与参数反演轻而易举</h3>
+            <p class="adv-desc">
+              通过将未知参数视为可训练变量，PINN 可以在同一框架下同时完成前向求解与反演，
+              支持材料识别、源项重建、形状优化等复杂任务。
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-inner">
+      <span>© 2025 Physics‑Informed Neural Networks · PINN Lab</span>
+      <div class="footer-right">
+        <span>AI for Science</span>
+        <span>物理信息神经网络</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // 导航折叠
+    const burger = document.querySelector('.burger');
+    const navMenu = document.getElementById('nav-menu');
+
+    burger.addEventListener('click', () => {
+      navMenu.classList.toggle('open');
+      burger.classList.toggle('active');
+
+      const [l1, l2, l3] = burger.querySelectorAll('span');
+      if (burger.classList.contains('active')) {
+        l1.style.transform = 'translateY(8px) rotate(45deg)';
+        l2.style.opacity = '0';
+        l3.style.transform = 'translateY(-8px) rotate(-45deg)';
+      } else {
+        l1.style.transform = '';
+        l2.style.opacity = '1';
+        l3.style.transform = '';
+      }
+    });
+
+    // Hero 按钮平滑滚动
+    document.getElementById('explore-btn').addEventListener('click', () => {
+      document.getElementById('concept').scrollIntoView({ behavior: 'smooth' });
+    });
+
+    // “了解更多” 卡片展开
+    document.querySelectorAll('[data-toggle]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.getAttribute('data-toggle');
+        const panel = document.getElementById(targetId);
+        const icon = btn.querySelector('i');
+
+        const isOpen = panel.classList.toggle('open');
+        icon.classList.toggle('fa-chevron-down', !isOpen);
+        icon.classList.toggle('fa-chevron-up', isOpen);
+      });
+    });
+
+    // 滚动浮现动画
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('active');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.2 });
+
+    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+  </script>
+</body>
+</html>
